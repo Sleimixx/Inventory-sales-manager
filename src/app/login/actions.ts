@@ -11,12 +11,25 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const password = String(formData.get("password") || "");
   if (!username || !password) return { error: "Username and password are required." };
 
-  const user = await prisma.user.findUnique({ where: { username } });
+  let user;
+  try {
+    user = await prisma.user.findUnique({ where: { username } });
+  } catch (e) {
+    console.error("loginAction: database error", e);
+    return { error: "We couldn't reach the server. Please try again in a moment." };
+  }
+
   if (!user) return { error: "Invalid credentials." };
 
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) return { error: "Invalid credentials." };
 
-  await createSession(user.id);
+  try {
+    await createSession(user.id);
+  } catch (e) {
+    console.error("loginAction: could not start session", e);
+    return { error: "We couldn't start your session. Please try again." };
+  }
+
   redirect("/");
 }

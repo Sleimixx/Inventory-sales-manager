@@ -20,19 +20,37 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
   if (password.length < 8)         return { error: "Password must be at least 8 characters." };
   if (!shopName)                   return { error: "Shop name is required." };
 
-  const [existingU, existingE] = await Promise.all([
-    prisma.user.findUnique({ where: { username } }),
-    prisma.user.findUnique({ where: { email } }),
-  ]);
-  if (existingU) return { error: "Username is taken." };
-  if (existingE) return { error: "Email is already registered." };
+  try {
+    const [existingU, existingE] = await Promise.all([
+      prisma.user.findUnique({ where: { username } }),
+      prisma.user.findUnique({ where: { email } }),
+    ]);
+    if (existingU) return { error: "Username is taken." };
+    if (existingE) return { error: "Email is already registered." };
+  } catch (e) {
+    console.error("signupAction: database error", e);
+    return { error: "We couldn't reach the server. Please try again in a moment." };
+  }
 
   const passwordHash = await hashPassword(password);
 
-  const user = await prisma.user.create({
-    data: { username, email, passwordHash, shopName },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { username, email, passwordHash, shopName },
+    });
+  } catch (e) {
+    // Covers a unique-constraint race as well as a database outage.
+    console.error("signupAction: could not create account", e);
+    return { error: "We couldn't create your account. The username or email may already be in use, or the server is unavailable — please try again." };
+  }
 
-  await createSession(user.id);
+  try {
+    await createSession(user.id);
+  } catch (e) {
+    console.error("signupAction: could not start session", e);
+    return { error: "Your account was created, but sign-in failed. Please try logging in." };
+  }
+
   redirect("/");
 }
