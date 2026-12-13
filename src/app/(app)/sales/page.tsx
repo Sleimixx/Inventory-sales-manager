@@ -2,7 +2,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { money, num } from "@/lib/money";
 import InvoiceButton from "./InvoiceButton";
-import { ProductionSaleForm, ItemSaleForm } from "./SaleForms";
+import DeleteSaleButton from "./DeleteSaleButton";
+import { ProductionSaleForm, ItemSaleForm, type ItemGroup } from "./SaleForms";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +40,16 @@ export default async function SalesPage() {
       label: `${r.recipe.name} (${r.quantity - r.sold} avail) — ${new Date(r.producedAt).toLocaleDateString()}`,
     }));
 
-  const itemOptions = items.map((it) => ({
-    id: it.id,
-    label: `${it.category.name} · ${it.name} (${num(it.stock)} ${it.category.unit} in stock)`,
-  }));
+  // Group in-stock items by category (the query already orders them by
+  // category sortOrder, then item name), so the dropdown is sorted and
+  // grouped under category headings.
+  const itemGroups: ItemGroup[] = [];
+  for (const it of items) {
+    const label = `${it.name} (${num(it.stock)} ${it.category.unit} in stock)`;
+    const group = itemGroups.find((g) => g.category === it.category.name);
+    if (group) group.items.push({ id: it.id, label });
+    else itemGroups.push({ category: it.category.name, items: [{ id: it.id, label }] });
+  }
 
   return (
     <div className="space-y-6">
@@ -58,7 +65,7 @@ export default async function SalesPage() {
         {/* Sell an inventory item directly */}
         <div className="rounded border bg-white p-4">
           <h2 className="text-sm font-medium mb-2">Sell an inventory item</h2>
-          <ItemSaleForm items={itemOptions} />
+          <ItemSaleForm groups={itemGroups} />
         </div>
       </div>
 
@@ -101,17 +108,20 @@ export default async function SalesPage() {
                   <td className="p-3">{money(cogs)}</td>
                   <td className={`p-3 ${rev - cogs < 0 ? "text-red-600" : ""}`}>{money(rev - cogs)}</td>
                   <td className="p-3">
-                    <InvoiceButton
-                      sale={{
-                        id: s.id,
-                        productName,
-                        quantity: s.quantity,
-                        unitPrice: s.unitPrice,
-                        cogsPerUnit: s.cogsPerUnit,
-                        soldAt: s.soldAt.toISOString(),
-                      }}
-                      shopName={user.shopName || user.username}
-                    />
+                    <div className="flex items-center gap-1">
+                      <InvoiceButton
+                        sale={{
+                          id: s.id,
+                          productName,
+                          quantity: s.quantity,
+                          unitPrice: s.unitPrice,
+                          cogsPerUnit: s.cogsPerUnit,
+                          soldAt: s.soldAt.toISOString(),
+                        }}
+                        shopName={user.shopName || user.username}
+                      />
+                      <DeleteSaleButton saleId={s.id} />
+                    </div>
                   </td>
                 </tr>
               );

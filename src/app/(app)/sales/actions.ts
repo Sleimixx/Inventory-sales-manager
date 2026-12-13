@@ -100,3 +100,31 @@ export async function recordItemSale(_prev: SaleState, formData: FormData): Prom
   revalidatePath("/");
   return { ok: true };
 }
+
+export async function deleteSale(formData: FormData) {
+  const user = await requireUser();
+  const saleId = String(formData.get("saleId") || "");
+  if (!saleId) return;
+
+  await prisma.$transaction(async (tx) => {
+    const sale = await tx.sale.findFirst({ where: { id: saleId, userId: user.id } });
+    if (!sale) return;
+
+    // Inventory sales deducted item stock when recorded, so restore it.
+    // Production sales didn't touch item stock (stock was consumed at
+    // production time); deleting the sale just frees the run's availability.
+    if (sale.itemId) {
+      await tx.item.update({
+        where: { id: sale.itemId },
+        data: { stock: { increment: sale.quantity } },
+      });
+    }
+
+    await tx.sale.delete({ where: { id: sale.id } });
+  });
+
+  revalidatePath("/sales");
+  revalidatePath("/inventory");
+  revalidatePath("/produce");
+  revalidatePath("/");
+}

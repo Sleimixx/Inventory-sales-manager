@@ -7,6 +7,7 @@ const initial: SaleState = {};
 
 export type RunOption = { id: string; label: string; price: number };
 export type ItemOption = { id: string; label: string };
+export type ItemGroup = { category: string; items: ItemOption[] };
 
 export function ProductionSaleForm({ runs }: { runs: RunOption[] }) {
   const [state, action, pending] = useActionState(recordSale, initial);
@@ -48,7 +49,7 @@ export function ProductionSaleForm({ runs }: { runs: RunOption[] }) {
   );
 }
 
-export function ItemSaleForm({ items }: { items: ItemOption[] }) {
+export function ItemSaleForm({ groups }: { groups: ItemGroup[] }) {
   const [state, action, pending] = useActionState(recordItemSale, initial);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -56,7 +57,7 @@ export function ItemSaleForm({ items }: { items: ItemOption[] }) {
     if (state.ok) formRef.current?.reset();
   }, [state]);
 
-  if (items.length === 0) {
+  if (groups.length === 0) {
     return <p className="text-sm text-gray-500">No inventory in stock to sell. Add items under Inventory.</p>;
   }
 
@@ -66,8 +67,12 @@ export function ItemSaleForm({ items }: { items: ItemOption[] }) {
         <label className="text-sm">
           Item
           <select name="itemId" required className="block w-full sm:w-72 mt-1 border rounded px-2 py-1">
-            {items.map((it) => (
-              <option key={it.id} value={it.id}>{it.label}</option>
+            {groups.map((g) => (
+              <optgroup key={g.category} label={g.category}>
+                {g.items.map((it) => (
+                  <option key={it.id} value={it.id}>{it.label}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
