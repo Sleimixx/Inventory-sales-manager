@@ -8,6 +8,12 @@ const COOKIE = "session";
 const ALG = "HS256";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
+// Only require HTTPS for the cookie in production. In development (or any
+// non-HTTPS origin such as a LAN IP), a `Secure` cookie is silently dropped
+// by the browser, which leaves the session unset and bounces the user back
+// to /login on every request (a redirect loop → ERR_TOO_MANY_REDIRECTS).
+const SECURE_COOKIE = process.env.NODE_ENV === "production";
+
 function secret() {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error("AUTH_SECRET is not set");
@@ -32,7 +38,7 @@ export async function createSession(userId: string) {
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
-    secure: true,
+    secure: SECURE_COOKIE,
     sameSite: "lax",
     path: "/",
     maxAge: THIRTY_DAYS,
@@ -43,7 +49,7 @@ export async function destroySession() {
   const jar = await cookies();
   jar.set(COOKIE, "", {
     httpOnly: true,
-    secure: true,
+    secure: SECURE_COOKIE,
     sameSite: "lax",
     path: "/",
     maxAge: 0,
