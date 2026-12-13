@@ -5,7 +5,7 @@ import autoTable from "jspdf-autotable";
 
 interface SaleData {
   id: string;
-  recipeName: string;
+  productName: string;
   quantity: number;
   unitPrice: number;
   cogsPerUnit: number;
@@ -33,7 +33,7 @@ export default function InvoiceButton({ sale, shopName }: { sale: SaleData; shop
     autoTable(doc, {
       startY: 52,
       head: [["Item", "Qty", "Unit Price", "Total"]],
-      body: [[sale.recipeName, String(sale.quantity), `$${sale.unitPrice.toFixed(2)}`, `$${revenue.toFixed(2)}`]],
+      body: [[sale.productName, String(sale.quantity), `$${sale.unitPrice.toFixed(2)}`, `$${revenue.toFixed(2)}`]],
       theme: "grid",
       headStyles: { fillColor: [30, 30, 30] },
       styles: { fontSize: 10 },

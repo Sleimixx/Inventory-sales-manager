@@ -50,6 +50,7 @@ model Item {
   stock       Float        @default(0)
   unitCost    Float        @default(0)
   recipeItems RecipeItem[]
+  sales       Sale[]
   updatedAt   DateTime     @updatedAt
 
   @@unique([userId, categoryId, name])
@@ -98,15 +99,19 @@ model ProductionRun {
 }
 
 model Sale {
-  id           String        @id @default(cuid())
+  id           String         @id @default(cuid())
   userId       String
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  production   ProductionRun @relation(fields: [productionId], references: [id], onDelete: Restrict)
-  productionId String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // A sale comes from EITHER a production run (produced stock) OR an
+  // inventory item sold directly. Exactly one of these is set.
+  production   ProductionRun? @relation(fields: [productionId], references: [id], onDelete: Restrict)
+  productionId String?
+  item         Item?          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  itemId       String?
   quantity     Int
   unitPrice    Float
   cogsPerUnit  Float
-  soldAt       DateTime      @default(now())
+  soldAt       DateTime       @default(now())
 }
 
 model StockAdjustment {

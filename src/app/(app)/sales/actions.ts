@@ -42,3 +42,41 @@ export async function recordSale(formData: FormData) {
   revalidatePath("/produce");
   revalidatePath("/");
 }
+
+export async function recordItemSale(formData: FormData) {
+  const user = await requireUser();
+  const itemId    = String(formData.get("itemId"));
+  const quantity  = Math.max(1, Math.trunc(n(formData.get("quantity"))));
+  const unitPrice = n(formData.get("unitPrice"));
+
+  if (!itemId || !quantity) throw new Error("Missing fields.");
+
+  await prisma.$transaction(async (tx) => {
+    const item = await tx.item.findFirst({
+      where: { id: itemId, userId: user.id },
+    });
+    if (!item) throw new Error("Item not found");
+    if (quantity > item.stock) throw new Error(`Only ${item.stock} in stock for ${item.name}.`);
+
+    // Deduct the sold units from inventory and freeze the item's current
+    // unit cost as the sale's COGS, mirroring how production snapshots COGS.
+    await tx.item.update({
+      where: { id: item.id },
+      data: { stock: { decrement: quantity } },
+    });
+
+    await tx.sale.create({
+      data: {
+        userId: user.id,
+        itemId: item.id,
+        quantity,
+        unitPrice,
+        cogsPerUnit: item.unitCost,
+      },
+    });
+  });
+
+  revalidatePath("/sales");
+  revalidatePath("/inventory");
+  revalidatePath("/");
+}
