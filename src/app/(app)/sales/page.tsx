@@ -1,8 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { recordSale, recordItemSale } from "./actions";
 import { money, num } from "@/lib/money";
 import InvoiceButton from "./InvoiceButton";
+import { ProductionSaleForm, ItemSaleForm } from "./SaleForms";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,19 @@ export default async function SalesPage() {
     }),
   ]);
 
-  const available = runs
+  const runOptions = runs
     .map((r) => ({ ...r, sold: r.sales.reduce((s, x) => s + x.quantity, 0) }))
-    .filter((r) => r.quantity - r.sold > 0);
+    .filter((r) => r.quantity - r.sold > 0)
+    .map((r) => ({
+      id: r.id,
+      price: r.recipe.salePrice,
+      label: `${r.recipe.name} (${r.quantity - r.sold} avail) — ${new Date(r.producedAt).toLocaleDateString()}`,
+    }));
+
+  const itemOptions = items.map((it) => ({
+    id: it.id,
+    label: `${it.category.name} · ${it.name} (${num(it.stock)} ${it.category.unit} in stock)`,
+  }));
 
   return (
     <div className="space-y-6">
@@ -42,61 +52,13 @@ export default async function SalesPage() {
         {/* Sell produced stock (from a recipe production run) */}
         <div className="rounded border bg-white p-4">
           <h2 className="text-sm font-medium mb-2">Sell produced stock</h2>
-          {available.length === 0 ? (
-            <p className="text-sm text-gray-500">Nothing produced to sell. Produce some first.</p>
-          ) : (
-            <form action={recordSale} className="flex flex-wrap gap-2 items-end">
-              <label className="text-sm">
-                From production
-                <select name="productionId" required className="block w-full sm:w-72 mt-1 border rounded px-2 py-1">
-                  {available.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.recipe.name} ({r.quantity - r.sold} avail) — {new Date(r.producedAt).toLocaleDateString()}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm">
-                Qty
-                <input name="quantity" type="number" min="1" step="1" defaultValue={1} className="block w-20 mt-1 border rounded px-2 py-1" />
-              </label>
-              <label className="text-sm">
-                Unit price
-                <input name="unitPrice" type="number" step="0.01" defaultValue={available[0].recipe.salePrice} className="block w-28 mt-1 border rounded px-2 py-1" />
-              </label>
-              <button className="px-4 py-2 rounded bg-black text-white text-sm">Record</button>
-            </form>
-          )}
+          <ProductionSaleForm runs={runOptions} />
         </div>
 
         {/* Sell an inventory item directly */}
         <div className="rounded border bg-white p-4">
           <h2 className="text-sm font-medium mb-2">Sell an inventory item</h2>
-          {items.length === 0 ? (
-            <p className="text-sm text-gray-500">No inventory in stock to sell. Add items under Inventory.</p>
-          ) : (
-            <form action={recordItemSale} className="flex flex-wrap gap-2 items-end">
-              <label className="text-sm">
-                Item
-                <select name="itemId" required className="block w-full sm:w-72 mt-1 border rounded px-2 py-1">
-                  {items.map((it) => (
-                    <option key={it.id} value={it.id}>
-                      {it.category.name} · {it.name} ({num(it.stock)} {it.category.unit} in stock)
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm">
-                Qty
-                <input name="quantity" type="number" min="1" step="1" defaultValue={1} className="block w-20 mt-1 border rounded px-2 py-1" />
-              </label>
-              <label className="text-sm">
-                Unit price
-                <input name="unitPrice" type="number" step="0.01" defaultValue={0} className="block w-28 mt-1 border rounded px-2 py-1" />
-              </label>
-              <button className="px-4 py-2 rounded bg-black text-white text-sm">Record</button>
-            </form>
-          )}
+          <ItemSaleForm items={itemOptions} />
         </div>
       </div>
 
