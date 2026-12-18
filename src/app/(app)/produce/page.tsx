@@ -1,80 +1,77 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { runProduction } from "./actions";
+import ProduceForm from "./ProduceForm";
 import { money } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProducePage() {
   const user = await requireUser();
-  const recipes = await prisma.recipe.findMany({
-    where: { userId: user.id },
-    orderBy: [{ name: "asc" }],
-  });
-  const runs = await prisma.productionRun.findMany({
-    where: { userId: user.id },
-    orderBy: { producedAt: "desc" },
-    include: { recipe: true, sales: true },
-    take: 25,
-  });
+  const [recipes, runs] = await Promise.all([
+    prisma.recipe.findMany({ where: { userId: user.id }, orderBy: [{ name: "asc" }] }),
+    prisma.productionRun.findMany({
+      where: { userId: user.id },
+      orderBy: { producedAt: "desc" },
+      include: { recipe: true, sales: { select: { quantity: true } } },
+      take: 25,
+    }),
+  ]);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Produce</h1>
-
-      <form action={runProduction} className="rounded border bg-white p-4 flex flex-wrap gap-3 items-end">
-        <label className="text-sm">
-          Recipe
-          <select name="recipeId" required className="block w-full sm:w-72 mt-1 border rounded px-2 py-1">
-            {recipes.length === 0 && <option value="">— no recipes —</option>}
-            {recipes.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Quantity
-          <input name="quantity" type="number" min="1" step="1" defaultValue={1} className="block w-24 mt-1 border rounded px-2 py-1" />
-        </label>
-        <button className="px-4 py-2 rounded bg-black text-white text-sm" disabled={recipes.length === 0}>
-          Produce
-        </button>
-      </form>
-
-      <div>
-        <h2 className="text-lg font-medium mb-2">Recent runs</h2>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm bg-white border rounded min-w-[36rem]">
-          <thead className="text-left text-gray-600 border-b">
-            <tr>
-              <th className="p-3">Date</th>
-              <th className="p-3">Recipe</th>
-              <th className="p-3">Qty</th>
-              <th className="p-3">Sold</th>
-              <th className="p-3">Available</th>
-              <th className="p-3">COGS/unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.length === 0 && <tr><td colSpan={6} className="p-3 text-gray-500">No production yet.</td></tr>}
-            {runs.map((r) => {
-              const sold = r.sales.reduce((s, x) => s + x.quantity, 0);
-              const avail = r.quantity - sold;
-              return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="p-3">{new Date(r.producedAt).toLocaleString()}</td>
-                  <td className="p-3">{r.recipe.name}</td>
-                  <td className="p-3">{r.quantity}</td>
-                  <td className="p-3">{sold}</td>
-                  <td className="p-3">{avail}</td>
-                  <td className="p-3">{money(r.cogsPerUnit)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <div className="page">
+      <header className="page-head">
+        <div className="flex flex-col gap-1">
+          <span className="eyebrow">Turn recipes into sellable stock</span>
+          <h1 className="page-title">Produce</h1>
         </div>
-      </div>
+      </header>
+
+      <ProduceForm recipes={recipes.map((r) => ({ id: r.id, name: r.name }))} />
+
+      <section className="card overflow-hidden">
+        <div className="px-6 py-5"><h2 className="card-title">Recent runs</h2></div>
+        <div className="table-wrap">
+          <table className="tbl min-w-[640px]">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: "22%" }}>Date</th>
+                <th scope="col" style={{ width: "26%" }}>Recipe</th>
+                <th scope="col" style={{ width: "10%" }} className="!text-right">Made</th>
+                <th scope="col" style={{ width: "10%" }} className="!text-right">Sold</th>
+                <th scope="col" style={{ width: "16%" }}>Available</th>
+                <th scope="col" style={{ width: "16%" }} className="!text-right">Cost / unit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.length === 0 && <tr><td colSpan={6} className="empty-row">No production yet.</td></tr>}
+              {runs.map((r) => {
+                const sold = r.sales.reduce((s, x) => s + x.quantity, 0);
+                const avail = r.quantity - sold;
+                const pct = r.quantity > 0 ? (avail / r.quantity) * 100 : 0;
+                return (
+                  <tr key={r.id}>
+                    <td className="text-muted">
+                      {new Date(r.producedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                    </td>
+                    <th scope="row">{r.recipe.name}</th>
+                    <td className="num !text-right">{r.quantity}</td>
+                    <td className="num !text-right">{sold}</td>
+                    <td>
+                      <div className="flex items-center gap-2">
+                        <span className="num w-8 text-right font-medium">{avail}</span>
+                        <div className="h-1.5 flex-1 rounded-full bg-sand-soft">
+                          <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num !text-right">{money(r.cogsPerUnit)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

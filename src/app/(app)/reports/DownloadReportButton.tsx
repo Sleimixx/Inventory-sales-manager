@@ -2,6 +2,7 @@
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { IconDownload } from "@/components/icons";
 
 interface ReportData {
   from: string;
@@ -58,11 +59,8 @@ export default function DownloadReportButton({ data }: { data: ReportData }) {
   }
 
   return (
-    <button
-      onClick={generate}
-      className="px-3 py-1 rounded bg-gray-800 text-white text-sm hover:bg-gray-700"
-    >
-      Download PDF
+    <button type="button" onClick={generate} className="btn-secondary">
+      <IconDownload size={16} /> Download PDF
     </button>
   );
 }

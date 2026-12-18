@@ -3,15 +3,32 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconBox, IconCart, IconChart, IconClose, IconDashboard, IconFactory, IconFlask, IconLogout, IconMenu,
+} from "@/components/icons";
 
 const NAV = [
-  { href: "/",          label: "Dashboard" },
-  { href: "/inventory", label: "Inventory" },
-  { href: "/recipes",   label: "Recipes" },
-  { href: "/produce",   label: "Produce" },
-  { href: "/sales",     label: "Sales" },
-  { href: "/reports",   label: "Reports" },
+  { href: "/",          label: "Dashboard", Icon: IconDashboard },
+  { href: "/inventory", label: "Inventory", Icon: IconBox },
+  { href: "/recipes",   label: "Recipes",   Icon: IconFlask },
+  { href: "/produce",   label: "Produce",   Icon: IconFactory },
+  { href: "/sales",     label: "Sales",     Icon: IconCart },
+  { href: "/reports",   label: "Reports",   Icon: IconChart },
 ];
+
+function Brand({ shopName }: { shopName: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent text-white">
+        <IconBox size={20} />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate font-display text-base font-semibold">{shopName}</span>
+        <span className="text-xs text-ink-soft">Inventory &amp; Sales</span>
+      </div>
+    </div>
+  );
+}
 
 export default function NavSidebar({ username, shopName }: { username: string; shopName: string }) {
   const [open, setOpen] = useState(false);
@@ -19,61 +36,65 @@ export default function NavSidebar({ username, shopName }: { username: string; s
 
   return (
     <>
-      <header className="md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between bg-white border-b border-gray-200 px-4 h-14">
-        <span className="font-semibold text-base truncate">{shopName}</span>
+      <header className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between bg-ink px-4 text-white md:hidden">
+        <Brand shopName={shopName} />
         <button
           onClick={() => setOpen((v) => !v)}
-          aria-label="Toggle menu"
-          className="p-2 rounded-md hover:bg-gray-100"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-ink-3"
         >
-          {open ? (
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          ) : (
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          )}
+          {open ? <IconClose size={20} /> : <IconMenu size={20} />}
         </button>
       </header>
 
-      {open && (
-        <div
-          className="md:hidden fixed inset-0 z-20 bg-black/30"
-          onClick={() => setOpen(false)}
-        />
-      )}
+      {open && <div className="fixed inset-0 z-20 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
 
       <aside
         className={`
-          fixed top-0 left-0 z-20 h-full w-56 bg-white border-r border-gray-200 p-4 flex flex-col
+          fixed left-0 top-0 z-20 flex h-full w-60 flex-col gap-7 bg-ink px-4 py-6 text-white
           transition-transform duration-200
           ${open ? "translate-x-0" : "-translate-x-full"}
-          md:translate-x-0 md:static md:h-screen
+          md:sticky md:w-44 md:translate-x-0 md:h-screen md:shrink-0
         `}
       >
-        <div className="text-lg font-semibold mb-6 hidden md:block truncate">{shopName}</div>
-        <div className="h-14 md:hidden" />
-        <nav className="flex flex-col gap-1 flex-1">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+        <div className="hidden px-1 md:block"><Brand shopName={shopName} /></div>
+        <div className="h-10 md:hidden" />
+
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+          {NAV.map(({ href, label, Icon }) => {
+            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
-                key={n.href}
-                href={n.href}
+                key={href}
+                href={href}
                 onClick={() => setOpen(false)}
-                className={`px-3 py-2 rounded-md text-sm ${active ? "bg-gray-100 font-medium" : "hover:bg-gray-100"}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm transition ${
+                  active
+                    ? "bg-accent-active font-medium text-white shadow-[inset_3px_0_0_#2FBF9B]"
+                    : "text-ink-soft hover:bg-ink-3 hover:text-white"
+                }`}
               >
-                {n.label}
+                <Icon />
+                {label}
               </Link>
             );
           })}
         </nav>
-        <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
-          <div className="px-3 text-xs text-gray-500 truncate">Signed in as <span className="font-medium text-gray-700">{username}</span></div>
+
+        <div className="flex items-center gap-2 rounded-xl bg-ink-2 p-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-bright text-[13px] font-semibold text-[#0B2A23]">
+            {username.slice(0, 1).toUpperCase()}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[13px] font-medium">{username}</span>
+            <span className="text-xs text-ink-soft">Owner</span>
+          </div>
           <form action="/logout" method="post">
-            <button className="w-full text-left px-3 py-2 rounded-md text-sm hover:bg-gray-100">Log out</button>
+            <button aria-label="Log out" title="Log out" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-ink-3 hover:text-white">
+              <IconLogout />
+            </button>
           </form>
         </div>
       </aside>

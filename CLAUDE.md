@@ -23,7 +23,7 @@
 ## Domain model
 - **User** signs up with shop name, username, email, password. Each user sees only their own data.
 - **Categories** are user-defined (e.g. "Wax", "Fabric", "Paint"). Each has a unit (g, ml, pcs, etc.).
-- **Items** belong to a category. Track name, stock (Float), unit cost.
+- **Items** belong to a category. Track name, stock (Float), unit cost, and an optional `lowStockAt` alert level (dashboard "Running low" panel). Restocking at a new price blends into a weighted-average unit cost.
 - **Recipes** combine items from any category with a qty per unit produced.
 - **Production** atomically deducts all recipe items in a single transaction and saves a `cogsPerUnit` snapshot so sales reports stay accurate even if costs change later.
 - **Sales** are recorded against a production run; track quantity, unit price, and frozen COGS.
