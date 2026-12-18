@@ -3,17 +3,25 @@ import { prisma } from "@/lib/prisma";
 import { money, num } from "@/lib/money";
 import InvoiceButton from "./InvoiceButton";
 import DeleteSaleButton from "./DeleteSaleButton";
-import { ProductionSaleForm, ItemSaleForm, type ItemGroup } from "./SaleForms";
+import ExportCsvButton, { type CsvRow } from "./ExportCsvButton";
+import { NewSaleForm, type ItemGroup, type RunOption } from "./SaleForms";
+import { IconSearch } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
-export default async function SalesPage() {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireUser();
-  const [runs, items, sales] = await Promise.all([
+  const q = ((await searchParams).q ?? "").trim();
+
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+
+  const [runs, items, sales, month] = await Promise.all([
     prisma.productionRun.findMany({
       where: { userId: user.id },
       orderBy: { producedAt: "desc" },
-      include: { recipe: true, sales: true },
+      include: { recipe: true, sales: { select: { quantity: true } } },
     }),
     prisma.item.findMany({
       where: { userId: user.id, stock: { gt: 0 } },
@@ -21,94 +29,144 @@ export default async function SalesPage() {
       include: { category: true },
     }),
     prisma.sale.findMany({
-      where: { userId: user.id },
-      orderBy: { soldAt: "desc" },
-      include: {
-        production: { include: { recipe: true } },
-        item: true,
+      where: {
+        userId: user.id,
+        ...(q
+          ? {
+              OR: [
+                { production: { recipe: { name: { contains: q, mode: "insensitive" } } } },
+                { item: { name: { contains: q, mode: "insensitive" } } },
+              ],
+            }
+          : {}),
       },
+      orderBy: { soldAt: "desc" },
+      include: { production: { include: { recipe: true } }, item: true },
       take: 50,
+    }),
+    prisma.sale.findMany({
+      where: { userId: user.id, soldAt: { gte: monthStart } },
+      select: { quantity: true, unitPrice: true },
     }),
   ]);
 
-  const runOptions = runs
-    .map((r) => ({ ...r, sold: r.sales.reduce((s, x) => s + x.quantity, 0) }))
-    .filter((r) => r.quantity - r.sold > 0)
-    .map((r) => ({
+  const monthRevenue = month.reduce((s, x) => s + x.quantity * x.unitPrice, 0);
+
+  const runOptions: RunOption[] = runs
+    .map((r) => ({ r, avail: r.quantity - r.sales.reduce((s, x) => s + x.quantity, 0) }))
+    .filter(({ avail }) => avail > 0)
+    .map(({ r, avail }) => ({
       id: r.id,
       price: r.recipe.salePrice,
-      label: `${r.recipe.name} (${r.quantity - r.sold} avail) — ${new Date(r.producedAt).toLocaleDateString()}`,
+      cogs: r.cogsPerUnit,
+      avail,
+      label: `${r.recipe.name} · run of ${new Date(r.producedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${avail} available`,
     }));
 
-  // Group in-stock items by category (the query already orders them by
-  // category sortOrder, then item name), so the dropdown is sorted and
-  // grouped under category headings.
+  // Group in-stock items by category (already ordered by category, then name).
   const itemGroups: ItemGroup[] = [];
   for (const it of items) {
-    const label = `${it.name} (${num(it.stock)} ${it.category.unit} in stock)`;
+    const opt = {
+      id: it.id,
+      label: `${it.name} · ${num(it.stock)} ${it.category.unit} in stock`,
+      cogs: it.unitCost,
+      stock: it.stock,
+      unit: it.category.unit,
+    };
     const group = itemGroups.find((g) => g.category === it.category.name);
-    if (group) group.items.push({ id: it.id, label });
-    else itemGroups.push({ category: it.category.name, items: [{ id: it.id, label }] });
+    if (group) group.items.push(opt);
+    else itemGroups.push({ category: it.category.name, items: [opt] });
   }
 
+  const rows = sales.map((s) => {
+    const revenue = s.unitPrice * s.quantity;
+    const cogs = s.cogsPerUnit * s.quantity;
+    return {
+      s,
+      productName: s.production?.recipe.name ?? s.item?.name ?? "—",
+      produced: Boolean(s.productionId),
+      revenue,
+      cogs,
+      profit: revenue - cogs,
+    };
+  });
+
+  const csv: CsvRow[] = rows.map((r) => ({
+    date: r.s.soldAt.toISOString(),
+    product: r.productName,
+    source: r.produced ? "Produced" : "Inventory",
+    quantity: r.s.quantity,
+    unitPrice: r.s.unitPrice,
+    revenue: r.revenue,
+    cogs: r.cogs,
+    profit: r.profit,
+  }));
+
+  const shopName = user.shopName || user.username;
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Sales</h1>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Sell produced stock (from a recipe production run) */}
-        <div className="rounded border bg-white p-4">
-          <h2 className="text-sm font-medium mb-2">Sell produced stock</h2>
-          <ProductionSaleForm runs={runOptions} />
+    <div className="page">
+      <header className="page-head">
+        <div className="flex flex-col gap-1">
+          <span className="eyebrow">
+            {month.length} sale{month.length === 1 ? "" : "s"} this month · {money(monthRevenue)}
+          </span>
+          <h1 className="page-title">Sales</h1>
         </div>
+        <form role="search" className="flex h-11 w-full max-w-[280px] items-center gap-2 rounded-[10px] border border-sand-line bg-white px-3.5 text-muted focus-within:border-accent">
+          <IconSearch size={16} />
+          <label htmlFor="sales-search" className="sr-only">Search sales</label>
+          <input
+            id="sales-search"
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search sales"
+            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+          />
+        </form>
+      </header>
 
-        {/* Sell an inventory item directly */}
-        <div className="rounded border bg-white p-4">
-          <h2 className="text-sm font-medium mb-2">Sell an inventory item</h2>
-          <ItemSaleForm groups={itemGroups} />
+      <NewSaleForm runs={runOptions} groups={itemGroups} />
+
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
+          <h2 className="card-title">{q ? `Sales matching “${q}”` : "Recent sales"}</h2>
+          <ExportCsvButton rows={csv} />
         </div>
-      </div>
-
-      <div>
-        <h2 className="text-lg font-medium mb-2">Recent sales</h2>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm bg-white border rounded min-w-[44rem]">
-          <thead className="text-left text-gray-600 border-b">
-            <tr>
-              <th className="p-3">Date</th>
-              <th className="p-3">Product</th>
-              <th className="p-3">Source</th>
-              <th className="p-3">Qty</th>
-              <th className="p-3">Unit price</th>
-              <th className="p-3">Revenue</th>
-              <th className="p-3">COGS</th>
-              <th className="p-3">Profit</th>
-              <th className="p-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {sales.length === 0 && <tr><td colSpan={9} className="p-3 text-gray-500">No sales yet.</td></tr>}
-            {sales.map((s) => {
-              const rev = s.unitPrice * s.quantity;
-              const cogs = s.cogsPerUnit * s.quantity;
-              const productName = s.production?.recipe.name ?? s.item?.name ?? "—";
-              const source = s.productionId ? "Produced" : "Inventory";
-              return (
-                <tr key={s.id} className="border-b last:border-0">
-                  <td className="p-3">{new Date(s.soldAt).toLocaleString()}</td>
-                  <td className="p-3">{productName}</td>
-                  <td className="p-3">
-                    <span className={`inline-block rounded px-2 py-0.5 text-xs ${source === "Produced" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"}`}>
-                      {source}
-                    </span>
+        <div className="table-wrap">
+          <table className="tbl min-w-[760px]">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: "25%" }}>Product</th>
+                <th scope="col" style={{ width: "13%" }}>Source</th>
+                <th scope="col" style={{ width: "7%" }} className="!text-right">Qty</th>
+                <th scope="col" style={{ width: "11%" }} className="!text-right">Unit price</th>
+                <th scope="col" style={{ width: "11%" }} className="!text-right">Revenue</th>
+                <th scope="col" style={{ width: "11%" }} className="!text-right">Profit</th>
+                <th scope="col" style={{ width: "13%" }}>Date</th>
+                <th scope="col" style={{ width: "9%" }}><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr><td colSpan={8} className="empty-row">{q ? "No sales match your search." : "No sales yet."}</td></tr>
+              )}
+              {rows.map(({ s, productName, produced, revenue, profit }) => (
+                <tr key={s.id}>
+                  <th scope="row">{productName}</th>
+                  <td><span className={produced ? "chip-produced" : "chip-inventory"}>{produced ? "Produced" : "Inventory"}</span></td>
+                  <td className="num !text-right">{s.quantity}</td>
+                  <td className="num !text-right">{money(s.unitPrice)}</td>
+                  <td className="num !text-right">{money(revenue)}</td>
+                  <td className={`num !text-right font-medium ${profit < 0 ? "text-loss" : "text-accent-dark"}`}>
+                    {profit < 0 ? "−" : "+"}{money(Math.abs(profit))}
                   </td>
-                  <td className="p-3">{s.quantity}</td>
-                  <td className="p-3">{money(s.unitPrice)}</td>
-                  <td className="p-3">{money(rev)}</td>
-                  <td className="p-3">{money(cogs)}</td>
-                  <td className={`p-3 ${rev - cogs < 0 ? "text-red-600" : ""}`}>{money(rev - cogs)}</td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-1">
+                  <td className="text-muted">
+                    {new Date(s.soldAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                  </td>
+                  <td className="!py-2">
+                    <div className="flex justify-end gap-1">
                       <InvoiceButton
                         sale={{
                           id: s.id,
@@ -118,18 +176,17 @@ export default async function SalesPage() {
                           cogsPerUnit: s.cogsPerUnit,
                           soldAt: s.soldAt.toISOString(),
                         }}
-                        shopName={user.shopName || user.username}
+                        shopName={shopName}
                       />
                       <DeleteSaleButton saleId={s.id} />
                     </div>
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { computeCogsForRecipe } from "@/lib/cogs";
 import { money } from "@/lib/money";
 import { deleteRecipe } from "./actions";
+import { IconPlus, IconTrash } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -18,52 +19,66 @@ export default async function RecipesPage() {
   const costs = await Promise.all(recipes.map((r) => computeCogsForRecipe(user.id, r.id)));
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Recipes</h1>
-        <Link href="/recipes/new" className="px-3 py-2 rounded bg-black text-white text-sm">New recipe</Link>
-      </div>
+    <div className="page">
+      <header className="page-head">
+        <div className="flex flex-col gap-1">
+          <span className="eyebrow">What goes into each product, and what it costs</span>
+          <h1 className="page-title">Recipes</h1>
+        </div>
+        <Link href="/recipes/new" className="btn-primary"><IconPlus size={16} /> New recipe</Link>
+      </header>
 
-      <div className="overflow-x-auto">
-      <table className="w-full text-sm bg-white border rounded min-w-[36rem]">
-        <thead className="text-left text-gray-600 border-b">
-          <tr>
-            <th className="p-3">Recipe</th>
-            <th className="p-3">Items</th>
-            <th className="p-3">Sale price</th>
-            <th className="p-3">Material cost</th>
-            <th className="p-3">Margin</th>
-            <th className="p-3"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {recipes.length === 0 && (
-            <tr><td colSpan={6} className="p-3 text-gray-500">No recipes yet.</td></tr>
-          )}
-          {recipes.map((r, i) => {
-            const cost = costs[i];
-            const margin = r.salePrice > 0 ? ((r.salePrice - cost) / r.salePrice) * 100 : 0;
-            return (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="p-3">
-                  <Link className="underline" href={`/recipes/${r.id}`}>{r.name}</Link>
-                </td>
-                <td className="p-3">{r._count.items}</td>
-                <td className="p-3">{money(r.salePrice)}</td>
-                <td className="p-3">{money(cost)}</td>
-                <td className={`p-3 ${margin < 0 ? "text-red-600" : ""}`}>{margin.toFixed(1)}%</td>
-                <td className="p-3">
-                  <form action={deleteRecipe}>
-                    <input type="hidden" name="id" value={r.id} />
-                    <button className="text-red-600 text-xs">Delete</button>
-                  </form>
-                </td>
+      <section className="card overflow-hidden">
+        <div className="table-wrap">
+          <table className="tbl min-w-[640px]">
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: "32%" }}>Recipe</th>
+                <th scope="col" style={{ width: "10%" }} className="!text-right">Items</th>
+                <th scope="col" style={{ width: "15%" }} className="!text-right">Sale price</th>
+                <th scope="col" style={{ width: "15%" }} className="!text-right">Material cost</th>
+                <th scope="col" style={{ width: "20%" }}>Margin</th>
+                <th scope="col" style={{ width: "8%" }}><span className="sr-only">Delete</span></th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      </div>
+            </thead>
+            <tbody>
+              {recipes.length === 0 && (
+                <tr><td colSpan={6} className="empty-row">No recipes yet. <Link href="/recipes/new" className="link">Create one</Link>.</td></tr>
+              )}
+              {recipes.map((r, i) => {
+                const cost = costs[i];
+                const margin = r.salePrice > 0 ? ((r.salePrice - cost) / r.salePrice) * 100 : 0;
+                return (
+                  <tr key={r.id}>
+                    <th scope="row">
+                      <Link className="hover:text-accent" href={`/recipes/${r.id}`}>{r.name}</Link>
+                    </th>
+                    <td className="num !text-right">{r._count.items}</td>
+                    <td className="num !text-right">{money(r.salePrice)}</td>
+                    <td className="num !text-right">{money(cost)}</td>
+                    <td>
+                      <div className="flex items-center gap-2">
+                        <span className={`num w-14 text-right font-medium ${margin < 0 ? "text-loss" : "text-accent-dark"}`}>{margin.toFixed(1)}%</span>
+                        <div className="h-1.5 flex-1 rounded-full bg-sand-soft">
+                          <div className={`h-full rounded-full ${margin < 0 ? "bg-loss" : "bg-accent"}`} style={{ width: `${Math.min(100, Math.abs(margin))}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="!py-2">
+                      <form action={deleteRecipe} className="flex justify-end">
+                        <input type="hidden" name="id" value={r.id} />
+                        <button title="Delete recipe" aria-label={`Delete ${r.name}`} className="icon-btn hover:bg-red-50 hover:text-loss">
+                          <IconTrash size={17} />
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

@@ -7,11 +7,60 @@
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #fafafa;
-  color: #111827;
+  @apply bg-ground text-ink font-sans antialiased;
 }
 
 input, select, textarea {
   background: white;
+}
+
+@layer components {
+  /* Layout */
+  .page        { @apply flex flex-col gap-6; }
+  .page-head   { @apply flex flex-wrap items-end justify-between gap-4; }
+  .eyebrow     { @apply text-[13px] font-medium text-muted; }
+  .page-title  { @apply font-display text-[32px] font-semibold tracking-tight leading-tight; }
+  .card        { @apply rounded-2xl border border-sand-line bg-white; }
+  .card-pad    { @apply p-5 sm:p-6; }
+  .card-dark   { @apply rounded-2xl bg-ink text-white; }
+  .card-title  { @apply font-display text-lg font-semibold; }
+  .num         { font-variant-numeric: tabular-nums; }
+
+  /* Forms */
+  .field       { @apply flex flex-col gap-1.5 text-[13px] font-medium text-[#3B3F47]; }
+  .input       { @apply h-11 w-full rounded-[10px] border border-sand-input bg-white px-3 text-sm font-normal text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20; }
+  .textarea    { @apply w-full rounded-[10px] border border-sand-input bg-white px-3 py-2 text-sm font-normal text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20; }
+  .hint        { @apply text-xs font-normal text-muted; }
+
+  /* Buttons */
+  .btn         { @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-[18px] text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-accent text-white hover:bg-accent-dark; }
+  .btn-secondary { @apply btn border border-sand-input bg-white text-ink hover:bg-sand-head; }
+  .btn-danger  { @apply btn border border-red-200 bg-white text-loss hover:bg-red-50; }
+  .icon-btn    { @apply inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-sand-soft hover:text-ink; }
+  .link        { @apply text-sm font-semibold text-accent hover:text-accent-dark; }
+
+  /* Segmented control */
+  .segmented   { @apply flex gap-0.5 rounded-[10px] bg-sand p-1; }
+  .segment     { @apply h-9 rounded-lg px-3.5 text-[13px] font-medium text-muted transition hover:text-ink; }
+  .segment-on  { @apply bg-white text-ink shadow-sm; }
+
+  /* Chips */
+  .chip        { @apply inline-block rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .chip-produced  { @apply chip bg-accent-light text-accent-dark; }
+  .chip-inventory { @apply chip bg-amber-chip text-amber-text; }
+
+  /* Tables */
+  .table-wrap  { @apply overflow-x-auto; }
+  .tbl         { @apply w-full text-sm; border-collapse: separate; border-spacing: 0; }
+  .tbl th[scope="col"] { @apply border-y border-sand-line bg-sand-head px-3 py-2.5 text-left text-xs font-semibold text-muted first:pl-6 last:pr-6; }
+  .tbl tbody td, .tbl tbody th[scope="row"] { @apply border-b border-sand-soft px-3 py-3 text-left first:pl-6 last:pr-6; }
+  .tbl tbody th[scope="row"] { @apply font-medium; }
+  .tbl tbody tr:last-child td, .tbl tbody tr:last-child th { @apply border-b-0; }
+  .tbl tbody tr:hover td, .tbl tbody tr:hover th { @apply bg-sand-head; }
+  .empty-row   { @apply px-6 py-8 text-center text-sm text-muted; }
+
+  /* Feedback */
+  .msg-error   { @apply text-sm text-loss; }
+  .msg-ok      { @apply text-sm text-accent-dark; }
 }

@@ -49,6 +49,8 @@ model Item {
   name        String
   stock       Float        @default(0)
   unitCost    Float        @default(0)
+  // Dashboard "Running low" alert: shown when stock <= lowStockAt. Null = no alert.
+  lowStockAt  Float?
   recipeItems RecipeItem[]
   sales       Sale[]
   updatedAt   DateTime     @updatedAt

@@ -2,6 +2,7 @@
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { IconInvoice } from "@/components/icons";
 
 interface SaleData {
   id: string;
@@ -54,14 +55,8 @@ export default function InvoiceButton({ sale, shopName }: { sale: SaleData; shop
   }
 
   return (
-    <button
-      onClick={generate}
-      title="Download invoice"
-      className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-800"
-    >
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-      </svg>
+    <button type="button" onClick={generate} title="Download invoice" aria-label="Download invoice" className="icon-btn">
+      <IconInvoice size={17} />
     </button>
   );
 }

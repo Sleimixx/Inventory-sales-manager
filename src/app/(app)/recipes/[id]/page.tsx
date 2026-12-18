@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import RecipeForm from "../RecipeForm";
 import { computeCogsForRecipe } from "@/lib/cogs";
 import { money } from "@/lib/money";
@@ -18,11 +19,17 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   const cost = await computeCogsForRecipe(user.id, r.id);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Edit recipe</h1>
-      <div className="text-sm text-gray-600">
-        Live material cost: <span className="font-medium text-black">{money(cost)}</span>
-      </div>
+    <div className="page">
+      <header className="page-head">
+        <div className="flex flex-col gap-1">
+          <nav aria-label="Breadcrumb" className="eyebrow"><Link href="/recipes" className="hover:text-accent">Recipes</Link> / {r.name}</nav>
+          <h1 className="page-title">Edit recipe</h1>
+        </div>
+        <div className="card flex flex-col px-4 py-2.5">
+          <span className="text-xs font-medium text-muted">Material cost per unit</span>
+          <span className="num font-display text-xl font-semibold">{money(cost)}</span>
+        </div>
+      </header>
       <RecipeForm
         existing={{
           id: r.id,
