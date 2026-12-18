@@ -1,6 +1,9 @@
 // An error whose message is safe to show the user.
 export class UserError extends Error {}
 
+// Shared return type for form server actions driven by useActionState.
+export type FormState = { error?: string; ok?: boolean };
+
 export function posInt(v: FormDataEntryValue | null, field: string): number {
   const x = Number(String(v ?? "").trim());
   if (!Number.isInteger(x) || x < 1) throw new UserError(`${field} must be a whole number of 1 or more.`);

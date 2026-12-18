@@ -63,4 +63,5 @@ input, select, textarea {
   /* Feedback */
   .msg-error   { @apply text-sm text-loss; }
   .msg-ok      { @apply text-sm text-accent-dark; }
+  .toast-error { @apply fixed bottom-5 left-1/2 z-50 max-w-sm -translate-x-1/2 cursor-pointer rounded-lg border border-red-200 bg-white px-4 py-3 text-sm text-loss shadow-lg; }
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { computeCogsForRecipe } from "@/lib/cogs";
 import { money } from "@/lib/money";
 import { deleteRecipe } from "./actions";
-import { IconPlus, IconTrash } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
+import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
 
 export const dynamic = "force-dynamic";
 
@@ -65,12 +66,15 @@ export default async function RecipesPage() {
                       </div>
                     </td>
                     <td className="!py-2">
-                      <form action={deleteRecipe} className="flex justify-end">
-                        <input type="hidden" name="id" value={r.id} />
-                        <button title="Delete recipe" aria-label={`Delete ${r.name}`} className="icon-btn hover:bg-red-50 hover:text-loss">
-                          <IconTrash size={17} />
-                        </button>
-                      </form>
+                      <div className="flex justify-end">
+                        <ConfirmDeleteButton
+                          action={deleteRecipe}
+                          name="id"
+                          value={r.id}
+                          label={`Delete ${r.name}`}
+                          confirm={`Delete "${r.name}"? This can't be undone.`}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

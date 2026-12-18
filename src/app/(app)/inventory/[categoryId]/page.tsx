@@ -2,9 +2,10 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { createItem, updateItem, deleteItem, updateCategory, deleteCategory } from "../actions";
+import AddItemForm from "../AddItemForm";
+import ItemRow from "../ItemRow";
+import CategorySettings from "../CategorySettings";
 import { money, num } from "@/lib/money";
-import { IconPlus, IconTrash } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -45,27 +46,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
         </div>
       </header>
 
-      <form action={createItem} className="card card-pad flex flex-wrap items-end gap-3">
-        <h2 className="card-title w-full">Add item</h2>
-        <input type="hidden" name="categoryId" value={category.id} />
-        <label className="field min-w-[180px] flex-1">
-          Name
-          <input name="name" required placeholder="Item name" className="input" />
-        </label>
-        <label className="field w-32">
-          Cost per {category.unit} ($)
-          <input name="unitCost" type="number" min="0" step="0.01" placeholder="0.00" className="input num" />
-        </label>
-        <label className="field w-36">
-          Starting stock ({category.unit})
-          <input name="stock" type="number" min="0" step="0.01" placeholder="0" className="input num" />
-        </label>
-        <label className="field w-36">
-          Alert below ({category.unit})
-          <input name="lowStockAt" type="number" min="0" step="0.01" placeholder="Optional" className="input num" />
-        </label>
-        <button className="btn-primary"><IconPlus size={16} /> Add</button>
-      </form>
+      <AddItemForm categoryId={category.id} unit={category.unit} />
 
       <section className="card overflow-hidden">
         <div className="table-wrap">
@@ -83,71 +64,19 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
               {category.items.length === 0 && (
                 <tr><td colSpan={5} className="empty-row">No items yet. Add one above.</td></tr>
               )}
-              {category.items.map((it) => {
-                const low = it.lowStockAt !== null && it.stock <= it.lowStockAt;
-                return (
-                  <tr key={it.id}>
-                    <th scope="row">
-                      <span className="flex items-center gap-2">
-                        {it.name}
-                        {low && <span className="chip bg-amber-chip text-amber-text">Low</span>}
-                      </span>
-                    </th>
-                    <td className={`num !text-right ${low ? "font-medium text-amber-text" : ""}`}>{qty(it.stock)} {category.unit}</td>
-                    <td className="num !text-right">{money(it.unitCost)}</td>
-                    <td className="!py-2">
-                      <form action={updateItem} className="flex flex-wrap items-center gap-2">
-                        <input type="hidden" name="id" value={it.id} />
-                        <label className="sr-only" htmlFor={`cost-${it.id}`}>Cost per {category.unit}</label>
-                        <input id={`cost-${it.id}`} name="unitCost" type="number" min="0" step="0.01" defaultValue={it.unitCost}
-                          title={`Cost per ${category.unit}. With a restock, this is the new batch's price.`}
-                          className="input num !h-9 w-24" />
-                        <label className="sr-only" htmlFor={`add-${it.id}`}>Add stock</label>
-                        <input id={`add-${it.id}`} name="addStock" type="number" step="0.01" placeholder={`+ ${category.unit}`}
-                          className="input num !h-9 w-24" />
-                        <label className="sr-only" htmlFor={`low-${it.id}`}>Alert below</label>
-                        <input id={`low-${it.id}`} name="lowStockAt" type="number" min="0" step="0.01" defaultValue={it.lowStockAt ?? ""}
-                          placeholder="Alert" title={`Show as running low at or below this many ${category.unit}`}
-                          className="input num !h-9 w-20" />
-                        <button className="btn-primary !h-9 px-3.5 text-[13px]">Save</button>
-                      </form>
-                    </td>
-                    <td className="!py-2">
-                      <form action={deleteItem} className="flex justify-end">
-                        <input type="hidden" name="id" value={it.id} />
-                        <button title="Delete item" aria-label={`Delete ${it.name}`} className="icon-btn hover:bg-red-50 hover:text-loss">
-                          <IconTrash size={17} />
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                );
-              })}
+              {category.items.map((it) => (
+                <ItemRow
+                  key={it.id}
+                  unit={category.unit}
+                  item={{ id: it.id, name: it.name, stock: it.stock, unitCost: it.unitCost, lowStockAt: it.lowStockAt }}
+                />
+              ))}
             </tbody>
           </table>
         </div>
       </section>
 
-      <section className="card card-pad flex flex-wrap items-end justify-between gap-4">
-        <form action={updateCategory} className="flex flex-wrap items-end gap-3">
-          <input type="hidden" name="id" value={category.id} />
-          <label className="field">
-            Category name
-            <input name="name" defaultValue={category.name} className="input w-56" />
-          </label>
-          <label className="field">
-            Unit
-            <input name="unit" defaultValue={category.unit} className="input w-28" />
-          </label>
-          <button className="btn-secondary">Save changes</button>
-        </form>
-        <form action={deleteCategory}>
-          <input type="hidden" name="id" value={category.id} />
-          <button className="btn-danger" title="Only possible once the category has no items">
-            <IconTrash size={16} /> Delete category
-          </button>
-        </form>
-      </section>
+      <CategorySettings category={{ id: category.id, name: category.name, unit: category.unit }} />
     </div>
   );
 }

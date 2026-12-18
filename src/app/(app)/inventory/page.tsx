@@ -1,9 +1,9 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { createCategory } from "./actions";
+import AddCategoryForm from "./AddCategoryForm";
 import { money, num } from "@/lib/money";
-import { IconChevronRight, IconPlus } from "@/components/icons";
+import { IconChevronRight } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -43,18 +43,7 @@ export default async function InventoryHome() {
         </div>
       </header>
 
-      <form action={createCategory} className="card card-pad flex flex-wrap items-end gap-3">
-        <h2 className="card-title w-full">Add category</h2>
-        <label className="field min-w-[200px] flex-1">
-          Name
-          <input name="name" required placeholder="e.g. Wax, Paint, Fabric" className="input" />
-        </label>
-        <label className="field w-40">
-          Unit
-          <input name="unit" placeholder="g, ml, pcs…" defaultValue="pcs" className="input" />
-        </label>
-        <button className="btn-primary"><IconPlus size={16} /> Add</button>
-      </form>
+      <AddCategoryForm />
 
       {cards.length === 0 ? (
         <p className="card card-pad text-sm text-muted">No categories yet. Add one above to start tracking stock.</p>
