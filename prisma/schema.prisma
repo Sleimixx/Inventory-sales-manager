@@ -56,6 +56,7 @@ model Item {
   updatedAt   DateTime     @updatedAt
 
   @@unique([userId, categoryId, name])
+  @@index([categoryId])
 }
 
 // ---------- Recipes ----------
@@ -84,6 +85,7 @@ model RecipeItem {
   qty      Float
 
   @@unique([recipeId, itemId])
+  @@index([itemId])
 }
 
 // ---------- Operations ----------
@@ -98,6 +100,9 @@ model ProductionRun {
   cogsPerUnit Float
   producedAt  DateTime @default(now())
   sales       Sale[]
+
+  @@index([userId])
+  @@index([recipeId])
 }
 
 model Sale {
@@ -114,6 +119,10 @@ model Sale {
   unitPrice    Float
   cogsPerUnit  Float
   soldAt       DateTime       @default(now())
+
+  @@index([userId])
+  @@index([productionId])
+  @@index([itemId])
 }
 
 model StockAdjustment {
@@ -124,4 +133,6 @@ model StockAdjustment {
   delta     Float
   reason    String?
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
